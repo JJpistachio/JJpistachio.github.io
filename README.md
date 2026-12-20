@@ -68,7 +68,7 @@ const ACCENT_TEXT_COLOR = "#ffffff";             // button text color
 const CORNER_RADIUS_PX = 14;                     // roundness of box and buttons
 
 // ---- How the result is handed back ----
-const RETURN_MODE = "shortcut";                  // "shortcut" = run another shortcut with the result
+const RETURN_MODE = "both";                 // "shortcut" = run another shortcut with the result
                                                  // "clipboard" = copy result to clipboard (use Get Clipboard next)
                                                  // "both" = do both
 const CALLBACK_SHORTCUT_NAME = "Popup Receiver"; // exact name of the shortcut that receives the result
@@ -76,13 +76,18 @@ const KEY_TEXT = "text";                         // JSON key for the typed text
 const KEY_BUTTON = "button";                     // JSON key for the pressed button's label
 const KEY_INDEX = "index";                       // JSON key for the pressed button's number (1 = first)
 
+// ---- Try to close the web view after a button press (replaces tapping "Done") ----
+const CLOSE_ENABLED = true;                      // true = try to close the page after a press
+const CLOSE_DELAY_SECONDS = 1.5;                 // wait this long after the press before closing
+const CLOSE_FALLBACK_URL = "shortcuts://";                   // optional: URL to jump to if close fails, e.g. "shortcuts://" ("" = none)
+
 // ---- Keystroke fired after a button press ----
-const KEYSTROKE_ENABLED = true;                  // true = fire a keystroke after a press, false = off
-const KEYSTROKE_DELAY_SECONDS = 0.2;             // wait this long after the press before the keystroke
+const KEYSTROKE_ENABLED = false;                 // true = fire a keystroke inside this page only (cannot press Done), false = off
+const KEYSTROKE_DELAY_SECONDS = 0.5;             // wait this long after the press before the keystroke
 const KEYSTROKE_KEY = "Enter";                   // key to press: "Enter", "Tab", "Escape", " " (space), "a", ...
 const KEYSTROKE_BUTTONS = [];                    // which buttons fire it: [] = all, or labels/numbers e.g. ["TWO", 3]
-const KEYSTROKE_TARGET = "active";                // where the key lands: "input" (text box), "active" (focused element), "document"
-const KEYSTROKE_BEFORE_SEND = true;             // false = send result first, then wait + keystroke
+const KEYSTROKE_TARGET = "input";                // where the key lands: "input" (text box), "active" (focused element), "document"
+const KEYSTROKE_BEFORE_SEND = false;             // false = send result first, then wait + keystroke
                                                  // true = wait + keystroke first, then send result
 
 /* ===================================================================== */
@@ -143,6 +148,13 @@ function send(label, i) {
     handBack(json);
     if (wantKey) setTimeout(fireKey, ms);
   }
+  if (CLOSE_ENABLED) setTimeout(closeWindow, CLOSE_DELAY_SECONDS * 1000);
+}
+
+function closeWindow() {
+  try { window.close(); } catch (e) {}
+  try { window.open("", "_self"); window.close(); } catch (e) {}
+  if (CLOSE_FALLBACK_URL) setTimeout(() => { window.location.href = CLOSE_FALLBACK_URL; }, 300);
 }
 
 function handBack(json) {
