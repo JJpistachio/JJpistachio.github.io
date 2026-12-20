@@ -76,6 +76,15 @@ const KEY_TEXT = "text";                         // JSON key for the typed text
 const KEY_BUTTON = "button";                     // JSON key for the pressed button's label
 const KEY_INDEX = "index";                       // JSON key for the pressed button's number (1 = first)
 
+// ---- Keystroke fired after a button press ----
+const KEYSTROKE_ENABLED = true;                  // true = fire a keystroke after a press, false = off
+const KEYSTROKE_DELAY_SECONDS = 0.2;             // wait this long after the press before the keystroke
+const KEYSTROKE_KEY = "Enter";                   // key to press: "Enter", "Tab", "Escape", " " (space), "a", ...
+const KEYSTROKE_BUTTONS = [];                    // which buttons fire it: [] = all, or labels/numbers e.g. ["TWO", 3]
+const KEYSTROKE_TARGET = "active";                // where the key lands: "input" (text box), "active" (focused element), "document"
+const KEYSTROKE_BEFORE_SEND = true;             // false = send result first, then wait + keystroke
+                                                 // true = wait + keystroke first, then send result
+
 /* ===================================================================== */
 
 const $ = id => document.getElementById(id);
@@ -123,11 +132,42 @@ function send(label, i) {
   }
   const json = JSON.stringify({ [KEY_TEXT]: text, [KEY_BUTTON]: label, [KEY_INDEX]: i + 1 });
   $("status").textContent = STATUS_AFTER_SEND + ": " + label;
+
+  const wantKey = KEYSTROKE_ENABLED &&
+    (KEYSTROKE_BUTTONS.length === 0 || KEYSTROKE_BUTTONS.includes(label) || KEYSTROKE_BUTTONS.includes(i + 1));
+  const ms = KEYSTROKE_DELAY_SECONDS * 1000;
+
+  if (wantKey && KEYSTROKE_BEFORE_SEND) {
+    setTimeout(() => { fireKey(); handBack(json); }, ms);
+  } else {
+    handBack(json);
+    if (wantKey) setTimeout(fireKey, ms);
+  }
+}
+
+function handBack(json) {
   if (RETURN_MODE === "clipboard" || RETURN_MODE === "both") copyText(json);
   if (RETURN_MODE === "shortcut" || RETURN_MODE === "both") {
     window.location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(CALLBACK_SHORTCUT_NAME) +
       "&input=text&text=" + encodeURIComponent(json);
   }
+}
+
+const KEY_CODES = { Enter: 13, Tab: 9, Escape: 27, " ": 32, Backspace: 8,
+                    ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+
+function fireKey() {
+  const target = KEYSTROKE_TARGET === "document" ? document
+               : KEYSTROKE_TARGET === "active" ? (document.activeElement || document.body)
+               : input;
+  const kc = KEY_CODES[KEYSTROKE_KEY] ||
+             (KEYSTROKE_KEY.length === 1 ? KEYSTROKE_KEY.toUpperCase().charCodeAt(0) : 0);
+  ["keydown", "keypress", "keyup"].forEach(type => {
+    target.dispatchEvent(new KeyboardEvent(type, {
+      key: KEYSTROKE_KEY, code: KEYSTROKE_KEY === "Enter" ? "Enter" : "",
+      keyCode: kc, which: kc, bubbles: true, cancelable: true
+    }));
+  });
 }
 </script>
 </body>
